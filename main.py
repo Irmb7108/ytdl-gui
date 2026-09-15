@@ -3,8 +3,8 @@ import sys
 import re
 import subprocess
 from PyQt6.QtWidgets import (
-    QApplication, QWidget, QVBoxLayout, QHBoxLayout, 
-    QLineEdit, QPushButton, QComboBox, QTextEdit, QLabel, 
+    QApplication, QWidget, QVBoxLayout, QHBoxLayout,  
+    QLineEdit, QPushButton, QComboBox, QTextEdit, QLabel,  
     QFileDialog, QCheckBox, QProgressBar
 )
 from PyQt6.QtCore import QProcess, QSettings, QUrl, Qt
@@ -24,11 +24,13 @@ class DownloaderApp(QWidget):
         self.last_downloaded_file = None
         self.process = None
         self.download_stage = 0
+        self.playlist_current = 0
+        self.playlist_total = 0
         self.init_ui()
 
     def init_ui(self):
-        self.setWindowTitle("YouTube Downloader - by ir-mb")
-        self.resize(600, 650)
+        self.setWindowTitle("YouTube Downloader - by IR-MB")
+        self.resize(600, 670)
         self.setStyleSheet("""
             QWidget {
                 background-color: #12141a;
@@ -132,12 +134,11 @@ class DownloaderApp(QWidget):
         layout.setSpacing(10)
         layout.setContentsMargins(20, 16, 20, 16)
 
-        # Header Title & Creator Tag
         header_layout = QHBoxLayout()
-        title_label = QLabel("⚡ YouTube Downloader")
+        title_label = QLabel("⚡ YouTube & Playlist Downloader")
         title_label.setStyleSheet("font-size: 15px; font-weight: bold; color: #ffffff;")
         
-        creator_tag = QLabel("Developed by ir-mb")
+        creator_tag = QLabel("Developed by IR-MB")
         creator_tag.setObjectName("creator_badge")
         
         header_layout.addWidget(title_label)
@@ -145,14 +146,12 @@ class DownloaderApp(QWidget):
         header_layout.addWidget(creator_tag)
         layout.addLayout(header_layout)
 
-        # URL Input
-        self.url_label = QLabel("YouTube Video URL")
+        self.url_label = QLabel("YouTube Video or Playlist URL")
         self.url_input = QLineEdit()
-        self.url_input.setPlaceholderText("Paste URL here (e.g. https://youtu.be/...)")
+        self.url_input.setPlaceholderText("Paste Single Video or Playlist URL here...")
         layout.addWidget(self.url_label)
         layout.addWidget(self.url_input)
 
-        # Quality & Format Selection
         self.quality_label = QLabel("Quality & Format")
         self.combo = QComboBox()
         self.combo.addItems([
@@ -169,7 +168,6 @@ class DownloaderApp(QWidget):
         layout.addWidget(self.quality_label)
         layout.addWidget(self.combo)
 
-        # Cookies
         cookie_layout = QHBoxLayout()
         self.use_cookies = QCheckBox("Use Browser Cookies (Bypass restrictions):")
         self.use_cookies.setChecked(self.saved_use_cookies)
@@ -184,7 +182,6 @@ class DownloaderApp(QWidget):
         cookie_layout.addWidget(self.browser_combo)
         layout.addLayout(cookie_layout)
 
-        # Folder Selection
         self.path_label = QLabel("Download Folder")
         layout.addWidget(self.path_label)
 
@@ -197,18 +194,15 @@ class DownloaderApp(QWidget):
         path_layout.addWidget(self.path_btn)
         layout.addLayout(path_layout)
 
-        # Progress Bar
         self.progress_bar = QProgressBar()
         self.progress_bar.setValue(0)
         layout.addWidget(self.progress_bar)
 
-        # Main Download Button
-        self.download_btn = QPushButton("Download Media")
+        self.download_btn = QPushButton("Download Media / Playlist")
         self.download_btn.setObjectName("download_btn")
         self.download_btn.clicked.connect(self.start_download)
         layout.addWidget(self.download_btn)
 
-        # Actions Layout (Play & Open Folder)
         action_layout = QHBoxLayout()
         self.play_btn = QPushButton("▶ Play Last File")
         self.play_btn.setObjectName("play_btn")
@@ -222,13 +216,11 @@ class DownloaderApp(QWidget):
         action_layout.addWidget(self.folder_btn)
         layout.addLayout(action_layout)
 
-        # Console Log
         self.log_box = QTextEdit()
         self.log_box.setReadOnly(True)
         layout.addWidget(self.log_box)
 
-        # Footer Credit
-        footer_label = QLabel("ir-mb © 2026")
+        footer_label = QLabel("IR-MB © 2026")
         footer_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         footer_label.setStyleSheet("color: #484f58; font-size: 11px; margin-top: 2px;")
         layout.addWidget(footer_label)
@@ -247,6 +239,12 @@ class DownloaderApp(QWidget):
             self.settings.setValue("save_path", self.save_directory)
 
     def parse_progress(self, text):
+        playlist_match = re.search(r'\[download\] Downloading item (\d+) of (\d+)', text)
+        if playlist_match:
+            self.playlist_current = int(playlist_match.group(1))
+            self.playlist_total = int(playlist_match.group(2))
+            self.download_stage = 0
+
         if "[download] Destination:" in text:
             filepath = text.split("[download] Destination:", 1)[1].strip()
             self.last_downloaded_file = filepath
@@ -256,13 +254,15 @@ class DownloaderApp(QWidget):
         if "[Merger] Merging formats into" in text:
             filepath = text.split('[Merger] Merging formats into "', 1)[1].rstrip('"').strip()
             self.last_downloaded_file = filepath
-            self.progress_bar.setValue(96)
+            if self.playlist_total <= 1:
+                self.progress_bar.setValue(96)
             return
 
         if "[ExtractAudio] Destination:" in text:
             filepath = text.split("[ExtractAudio] Destination:", 1)[1].strip()
             self.last_downloaded_file = filepath
-            self.progress_bar.setValue(96)
+            if self.playlist_total <= 1:
+                self.progress_bar.setValue(96)
             return
 
         match = re.search(r'\[download\]\s+(\d{1,3}(?:\.\d+)?)%', text)
@@ -276,13 +276,19 @@ class DownloaderApp(QWidget):
                 else:
                     calculated = int(80 + (percent * 0.16))
 
-            if calculated > self.progress_bar.value():
-                self.progress_bar.setValue(calculated)
+            if self.playlist_total > 1:
+                item_share = 100.0 / self.playlist_total
+                base_percent = (self.playlist_current - 1) * item_share
+                total_calculated = int(base_percent + (calculated * (item_share / 100.0)))
+                self.progress_bar.setValue(min(total_calculated, 100))
+            else:
+                if calculated > self.progress_bar.value():
+                    self.progress_bar.setValue(calculated)
 
     def start_download(self):
         url = self.url_input.text().strip()
         if not url:
-            self.log_box.append("⚠️ Please provide a YouTube link.")
+            self.log_box.append("⚠ Please provide a YouTube link.")
             return
 
         self.download_btn.setEnabled(False)
@@ -290,6 +296,8 @@ class DownloaderApp(QWidget):
         self.folder_btn.setEnabled(False)
         self.progress_bar.setValue(0)
         self.download_stage = 0
+        self.playlist_current = 0
+        self.playlist_total = 0
         self.last_downloaded_file = None
         self.log_box.clear()
         self.log_box.append("⚡ Connecting to yt-dlp...")
@@ -299,11 +307,17 @@ class DownloaderApp(QWidget):
         self.process.readyReadStandardError.connect(self.handle_stderr)
         self.process.finished.connect(self.process_finished)
 
+        # Output template: creates subfolder for playlists and prefixes 2-digit index
+        output_template = "%(playlist_title&{}/|)s%(playlist_index&{:02d} - |)s%(title)s.%(ext)s"
+
         args = [
             "--newline",
             "-P", self.save_directory,
-            "-o", "%(title)s.%(ext)s",
+            "-o", output_template,
             "--no-mtime",
+            "--yes-playlist",
+            "--ignore-errors",
+            "--continue",
             "--extractor-args", "youtube:player_client=android,web,web_safari"
         ]
 
@@ -342,7 +356,7 @@ class DownloaderApp(QWidget):
         for line in data.splitlines():
             line_str = line.strip()
             if line_str:
-                self.log_box.append(f"⚠️ {line_str}")
+                self.log_box.append(f"⚠ {line_str}")
 
     def process_finished(self):
         if self.process.exitCode() == 0:
@@ -351,7 +365,10 @@ class DownloaderApp(QWidget):
             self.play_btn.setEnabled(True)
             self.folder_btn.setEnabled(True)
         else:
-            self.log_box.append("\n❌ Download failed or was interrupted.")
+            self.log_box.append("\n❌ Download finished with warnings or errors.")
+            if self.last_downloaded_file:
+                self.play_btn.setEnabled(True)
+                self.folder_btn.setEnabled(True)
         self.download_btn.setEnabled(True)
 
     def play_file(self):
