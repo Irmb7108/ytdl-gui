@@ -1,6 +1,4 @@
-<p align="center">
-  <img width="500" alt="Screenshot" src="https://github.com/user-attachments/assets/0e1b0a68-ea95-4fd7-9a0e-44d22a9ca64d" />
-</p>
+<img width="750" height="888" alt="Screenshot_20261110_145730" src="https://github.com/user-attachments/assets/c1ccb135-db41-4a28-8e77-b8f6aad168cb" />
 
 # ⚡ YouTube Downloader GUI
 
