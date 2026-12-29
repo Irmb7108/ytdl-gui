@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=YTDL GUI 3 (IR-MB)
+Exec=ytdl-gui-rc
+Icon=folder-download
+Categories=AudioVideo;Network;
+Terminal=false
