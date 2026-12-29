@@ -3,3 +3,17 @@ __pycache__/
 *.part
 *.ytdl
 .DS_Store
+
+# Local AppImage build output
+/.appimage-work/
+/build/
+/dist/
+__pycache__/
+*.spec
+
+# Local AppImage build output
+/.appimage-work/
+/build/
+/dist/
+__pycache__/
+*.spec
