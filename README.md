@@ -87,3 +87,4 @@ The unit tests exercise URL validation, command construction, progress parsing, 
 - **KDE icon theme warning:** if the window opens and transfers work, a missing desktop icon theme is separate from the download process.
 
 [Report a bug](https://github.com/Irmb7108/ytdl-gui/issues) with your distribution, desktop environment, app version, `yt-dlp --version`, steps to reproduce and a redacted log. Never include browser cookies or private links.
+
