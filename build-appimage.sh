@@ -5,7 +5,7 @@ set -Eeuo pipefail
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 APPDIR="$ROOT/.appimage-work/AppDir"
-OUT="$ROOT/dist/YTDL-GUI-3.1-RC1-x86_64.AppImage"
+OUT="$ROOT/dist/YTDL-GUI-3.1-RC2-x86_64.AppImage"
 
 for file in main.py extras.py; do
   [[ -f "$ROOT/$file" ]] || { echo "Missing $file. Save this script beside main.py and extras.py." >&2; exit 1; }
@@ -53,7 +53,7 @@ ln -s ../../AppRun "$APPDIR/usr/bin/ytdl-gui"
 cat > "$APPDIR/ytdl-gui.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
-Name=YTDL GUI 3.1 RC1
+Name=YTDL GUI 3.1 RC2
 Comment=YouTube downloader for Linux
 Exec=ytdl-gui
 Icon=ytdl-gui
@@ -69,7 +69,7 @@ if command -v desktop-file-validate >/dev/null 2>&1; then
   desktop-file-validate "$APPDIR/ytdl-gui.desktop"
 fi
 mkdir -p "$ROOT/dist"
-ARCH=x86_64 VERSION=3.1.0-rc1 "$TOOL" "$APPDIR" "$OUT"
+ARCH=x86_64 VERSION=3.1.0-rc2 "$TOOL" "$APPDIR" "$OUT"
 chmod +x "$OUT"
 sha256sum "$OUT" | tee "$OUT.sha256"
 printf '\nBuilt locally: %s\n' "$OUT"

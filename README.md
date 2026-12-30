@@ -1,10 +1,10 @@
-# YTDL GUI · 3.1 RC1
+# YTDL GUI · 3.1 RC2
 
 A compact YouTube downloader for Linux by [IR-MB](https://github.com/Irmb7108). Queue videos and playlists, choose an audio or video preset, and follow each transfer without leaving your desktop.
 
 **Release candidate** · Python 3.10+ · PyQt6 · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [FFmpeg](https://ffmpeg.org/)
 
-![YTDL GUI 3.1 RC1 on KDE Plasma with the Arch theme, showing a video transfer at 50 percent](docs/screenshots/ytdl-gui-3.1.png)
+![YTDL GUI 3.1 RC2 on KDE Plasma with the Arch theme, showing a video transfer at 50 percent](docs/screenshots/ytdl-gui-3.1.png)
 
 ## Quick start on Arch Linux
 
@@ -47,7 +47,7 @@ Queue a video at 1080p, switch to **Audio only**, and queue a second link as MP3
 
 The progress bar tracks the **current stream**, not the entire playlist. It can restart when the audio stream begins. **Files ready** counts confirmed outputs, including files already present. MP4 is a container; remuxing does not guarantee H.264 playback compatibility.
 
-## What's new in 3.1 RC1
+## What's new in 3.1 RC2
 
 - Compact, single-row playback and download controls that stay the same width as the window grows.
 - A minimum window size that adapts to smaller displays. Extra space goes to the queue, history and log.

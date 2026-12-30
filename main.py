@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""IR-MB 3.1 RC1 | Linux desktop front end for yt-dlp."""
+"""IR-MB 3.1 RC2 | Linux desktop front end for yt-dlp."""
 import json
 import sqlite3
 import tempfile
@@ -247,7 +247,7 @@ def main():
     class Window(QWidget):
         def __init__(self):
             super().__init__()
-            self.setWindowTitle('IR-MB  /  YouTube Downloader 3.1 RC1')
+            self.setWindowTitle('IR-MB  /  YouTube Downloader 3.1 RC2')
             area = self.screen().availableGeometry()
             # Logical pixels: leave room for panel and window decorations.
             usable_w = max(360, area.width() - 32)
@@ -256,7 +256,7 @@ def main():
             self.resize(min(880,usable_w), min(660,usable_h))
             self.settings = QSettings('ir_mb', 'ytdl-gui-v3')
             self.job = self.last = None
-            self.closing = False
+            self.closing = self.asking = self.resume_after_prompt = False
             self.timer = QTimer(self)
             self.timer.timeout.connect(self.poll)
             outer = QVBoxLayout(self)
@@ -276,7 +276,7 @@ def main():
             self.skin(self.theme.currentText())
             self.hide_btn = button('To tray', self.hide)
             row(v, label('>_', 'mint'), label('YouTube Downloader', 'brand'), None,
-                label('IR-MB  /  3.1 RC1', 'metric'), self.theme,self.hide_btn)
+                label('IR-MB  /  3.1 RC2', 'metric'), self.theme,self.hide_btn)
             self.url = QLineEdit()
             self.url.setPlaceholderText('One or more YouTube links (space separated)')
             self.url.setClearButtonEnabled(True)
@@ -396,9 +396,11 @@ def main():
             self.setWindowIcon(self.tray.icon())
             self.menu = QMenu(self)
             self.menu.addAction('Show', self.restore)
-            self.menu.addAction('Quit', self.close)
+            self.quit_action = self.menu.addAction('Quit')
+            self.quit_action.triggered.connect(self.request_exit)
+            app.aboutToQuit.connect(self.tray.hide)
             self.tray.setContextMenu(self.menu)
-            self.tray.activated.connect(self.restore)
+            self.tray.activated.connect(self.tray_click)
             if '--self-test' not in sys.argv and QSystemTrayIcon.isSystemTrayAvailable():
                 self.tray.show()
             else:
@@ -514,7 +516,14 @@ def main():
             self.reader = None
             self.peek.setEnabled(True)
 
+        def tray_click(self, reason):
+            if reason in (QSystemTrayIcon.ActivationReason.Trigger,
+                          QSystemTrayIcon.ActivationReason.DoubleClick):
+                self.restore()
+
         def restore(self, *_):
+            if self.closing:
+                return
             self.showNormal()
             self.raise_()
             self.activateWindow()
@@ -610,6 +619,9 @@ def main():
             self.launch()
 
         def launch(self):
+            if self.asking:
+                self.resume_after_prompt = True
+                return
             if self.job or self.closing or not self.pending:
                 return
             try:
@@ -706,6 +718,9 @@ def main():
                 return
             self.timer.stop()
             self.job = None
+            if self.closing:
+                self.finish_exit()
+                return
             self.lock(False)
             success = not job.cancelled and code == 0 and not self.failed and self.count > 0
             self.progress(100 if success else 0)
@@ -721,27 +736,67 @@ def main():
                 self.tray.showMessage('IR-MB / ytdl-gui', status)
             if self.pending and not job.cancelled and not self.closing:
                 QTimer.singleShot(100,self.launch)
-            if self.closing:
-                self.close()
+
+        def request_exit(self, *_):
+            if self.closing or self.asking:
+                return
+            if self.job or self.pending:
+                self.restore()
+                self.asking = True
+                message = ('Cancel the transfer and exit? Waiting jobs will be discarded.'
+                           if self.job else 'Discard waiting jobs and exit?')
+                try:
+                    answer = QMessageBox.question(self, 'Quit YTDL GUI', message,
+                        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                        QMessageBox.StandardButton.No)
+                finally:
+                    self.asking = False
+                if answer != QMessageBox.StandardButton.Yes:
+                    if self.resume_after_prompt and not self.job and self.pending:
+                        QTimer.singleShot(0, self.launch)
+                    self.resume_after_prompt = False
+                    return
+            self.closing = True
+            self.pending.clear()
+            self.tray.hide()
+            self.hide()
+            if self.reader is not None:
+                self.reader.kill()
+            if self.job:
+                self.stop()
+                QTimer.singleShot(4500, self.force_shutdown)
+            else:
+                self.finish_exit()
+
+        def force_shutdown(self):
+            if self.job:
+                self.timer.stop()
+                job, self.job = self.job, None
+                if job.proc.poll() is None:
+                    job.send(signal.SIGKILL)
+                job.proc.stdout.close()
+                try:
+                    job.proc.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    pass
+            self.finish_exit()
+
+        def finish_exit(self):
+            self.timer.stop()
+            self.tray.hide()
+            self.settings.sync()
+            if self.history is not None:
+                self.history.db.close()
+                self.history = None
+            # Exit the event loop even when there was no visible window.
+            QTimer.singleShot(0, lambda: app.exit(0))
 
         def closeEvent(self, event):
-            if not self.job:
-                if self.pending and not self.closing and QMessageBox.question(self,'Exit','Discard waiting jobs?') != QMessageBox.StandardButton.Yes:
-                    event.ignore()
-                    return
-                if self.reader is not None:
-                    self.reader.kill()
-                event.accept()
-                return
             event.ignore()
-            if not self.closing and QMessageBox.question(self, 'Close', 'Cancel the transfer, discard waiting jobs and exit?') == QMessageBox.StandardButton.Yes:
-                self.closing = True
-                if self.job:
-                    self.stop()
-                else:
-                    QTimer.singleShot(0, self.close)
+            self.request_exit()
 
     app = QApplication([sys.argv[0]])
+    app.setQuitOnLastWindowClosed(False)
     app.setApplicationName('ytdl-gui-v3')
     app.setStyle('Fusion')
     app.setStyleSheet(STYLE)
